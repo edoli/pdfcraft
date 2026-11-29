@@ -13,6 +13,10 @@ on:
         description: "Version override for a test run, e.g. 0.2.0-rc.1 (empty: Cargo.toml)"
         type: string
         default: ""
+      dry_run:
+        description: "Build without signing or publishing"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
