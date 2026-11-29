@@ -35,10 +35,10 @@ Once the draft is published, the workflow refuses to touch that version again, s
 `version` input (such as `0.3.0-rc.1`) overrides `Cargo.toml` for that run only; each job applies it
 with `cargo xtask version set` before building, so the binaries report it too. The signing jobs
 (macOS, Windows) and the draft-release job use the `release` environment, so pick the `release`
-branch in the dialog for a full run. On any other branch the same dispatch is a **dry run**: the
-Linux, Flatpak, FreeBSD and web jobs build and check everything, the signing jobs are refused by the
-environment's branch rule, and the draft-release job (which needs them) is skipped, so nothing is
-published (`gh workflow run release.yml --ref <branch>`).
+branch in the dialog for a full run. To run a **dry run**, select `main` or another non-release
+branch with the updated workflow. Dry run mode is automatic on those branches. Windows and the
+other enabled platforms upload test artifacts, and macOS and release creation are skipped.
+You can also start it with `gh workflow run release.yml --ref main`.
 
 ## What gets built
 

@@ -1,4 +1,5 @@
 name: Release
+run-name: ${{ github.event_name == 'workflow_dispatch' && (github.ref != 'refs/heads/release' || inputs.dry_run) && 'Release dry run' || '' }}
 
 on:
   # A nightly dry run on main: every release build except macOS, nothing signed or released
@@ -14,7 +15,7 @@ on:
         type: string
         default: ""
       dry_run:
-        description: "Build without signing or publishing"
+        description: "Build unsigned test artifacts on a non-release branch. This is automatic on main."
         type: boolean
         default: false
 
@@ -27,8 +28,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check-dry-run-branch:
+    name: Check dry run branch
+    if: ${{ github.ref == 'refs/heads/release' && inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+      - name: Reject dry run on the release branch
+        run: |
+          echo '::error::Select main or another non-release branch for a dry run. Windows signing is required on the release branch.'
+          exit 1
+
   # Regenerates contributors/contributors.json for the release commit; every build bundles it.
   credits:
+    if: ${{ github.ref != 'refs/heads/release' || !inputs.dry_run }}
     permissions:
       contents: read
       pull-requests: read
@@ -38,26 +56,27 @@ jobs:
     # Intentionally tracked at @main (not SHA-pinned) so org-wide CI improvements, security fixes, and build optimizations propagate without PR churn across all craftapp repos.
     uses: storytold/craft-common-actions/.github/workflows/release.yml@main
     with:
-      dry-run: ${{ github.event_name == 'schedule' }}
+      dry-run: ${{ github.event_name == 'schedule' || github.ref != 'refs/heads/release' || inputs.dry_run }}
       app-name: pdfcraft
       app-title: PdfCraft
       craft-fonts-ref: b076417b5880bd4154bd22f00695b1d28c6bea83
       version: ${{ inputs.version }}
       contributors-artifact: ${{ needs.credits.outputs.artifact-name }}
+    # The dry run also omits signing credentials stored at repository scope.
     secrets:
-      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-      KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      WINDOWS_CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE }}
-      WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-      AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-      AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-      AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
-      AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
-      AZURE_CERT_PROFILE: ${{ secrets.AZURE_CERT_PROFILE }}
-      LINUX_SIGNING_KEY: ${{ secrets.LINUX_SIGNING_KEY }}
-      ARTCRAFT_SERVICES_DISPATCH_TOKEN: ${{ secrets.ARTCRAFT_SERVICES_DISPATCH_TOKEN }}
+      APPLE_CERTIFICATE: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.APPLE_CERTIFICATE || '' }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.APPLE_CERTIFICATE_PASSWORD || '' }}
+      KEYCHAIN_PASSWORD: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.KEYCHAIN_PASSWORD || '' }}
+      APPLE_ID: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.APPLE_ID || '' }}
+      APPLE_PASSWORD: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.APPLE_PASSWORD || '' }}
+      APPLE_TEAM_ID: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.APPLE_TEAM_ID || '' }}
+      WINDOWS_CERTIFICATE: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.WINDOWS_CERTIFICATE || '' }}
+      WINDOWS_CERTIFICATE_PASSWORD: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.WINDOWS_CERTIFICATE_PASSWORD || '' }}
+      AZURE_TENANT_ID: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.AZURE_TENANT_ID || '' }}
+      AZURE_CLIENT_ID: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.AZURE_CLIENT_ID || '' }}
+      AZURE_CLIENT_SECRET: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.AZURE_CLIENT_SECRET || '' }}
+      AZURE_SIGNING_ENDPOINT: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.AZURE_SIGNING_ENDPOINT || '' }}
+      AZURE_SIGNING_ACCOUNT: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.AZURE_SIGNING_ACCOUNT || '' }}
+      AZURE_CERT_PROFILE: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.AZURE_CERT_PROFILE || '' }}
+      LINUX_SIGNING_KEY: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.LINUX_SIGNING_KEY || '' }}
+      ARTCRAFT_SERVICES_DISPATCH_TOKEN: ${{ github.ref == 'refs/heads/release' && github.event_name != 'schedule' && secrets.ARTCRAFT_SERVICES_DISPATCH_TOKEN || '' }}
