@@ -784,20 +784,25 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, page_left: Option<f32>, ui
     expanded.set_open(true);
     expanded.store(&ctx);
     let screen = ctx.content_rect().shrink(12.0);
-    let margin_x = 14.0;
-    let card_margin_total = margin_x * 2.0;
-    let card_width = 280.0f32.min((screen.width() - card_margin_total).max(180.0));
-    let outer_width = card_width + card_margin_total;
+    let frame = egui::Frame::NONE
+        .fill(t.card)
+        .stroke(Stroke::new(1.0, t.border))
+        .corner_radius(CornerRadius::same(10))
+        .shadow(egui::Shadow { offset: [0, 6], blur: 20, spread: 0, color: Color32::from_black_alpha(if t.dark() { 120 } else { 35 }) })
+        .inner_margin(egui::Margin::symmetric(14, 12));
+    let frame_margin = frame.total_margin().sum();
+    let card_width = 280.0f32.min((screen.width() - frame_margin.x).max(180.0));
+    let outer_width = card_width + frame_margin.x;
+    let outer_height = (screen.height() * 0.85).clamp(0.0, 740.0);
     let bar_rect = shown.response.rect;
     let picker_x =
         if bar_rect.right() + outer_width + 10.0 < screen.right() { bar_rect.right() + 14.0 } else { bar_rect.left() - outer_width - 14.0 };
-    let picker_y = if bar.dock.as_deref() == Some("top") {
-        (bar_rect.bottom() + 10.0).clamp(screen.top(), (screen.bottom() - 480.0).max(screen.top()))
-    } else if bar.dock.as_deref() == Some("bottom") {
-        (bar_rect.top() - 500.0).clamp(screen.top(), (screen.bottom() - 480.0).max(screen.top()))
-    } else {
-        bar_rect.top().clamp(screen.top(), (screen.bottom() - 480.0).max(screen.top()))
-    };
+    let picker_y = match bar.dock.as_deref() {
+        Some("top") => bar_rect.bottom() + 10.0,
+        Some("bottom") => bar_rect.top() - 10.0 - outer_height,
+        _ => bar_rect.top(),
+    }
+    .clamp(screen.top(), (screen.bottom() - outer_height).max(screen.top()));
     // Resizing the bar can move or flip its picker; hold the picker in place until the pointer is
     // released, or, for the keyboard, until the slider loses focus.
     let picker_pos =
@@ -812,16 +817,10 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, page_left: Option<f32>, ui
         .resizable(false)
         .title_bar(false)
         .fixed_pos(picker_pos)
-        .frame(
-            egui::Frame::NONE
-                .fill(t.card)
-                .stroke(Stroke::new(1.0, t.border))
-                .corner_radius(CornerRadius::same(10))
-                .shadow(egui::Shadow { offset: [0, 6], blur: 20, spread: 0, color: Color32::from_black_alpha(if t.dark() { 120 } else { 35 }) })
-                .inner_margin(egui::Margin::symmetric(14, 12)),
-        )
+        .frame(frame)
         .show(&ctx, |ui| {
             ui.set_width(card_width);
+            ui.set_max_height((outer_height - frame_margin.y).max(0.0));
 
             // Title bar: "Hotbar Tools" on the left, "X" close button on the right
             ui.horizontal(|ui| {
@@ -835,97 +834,110 @@ pub(crate) fn show(app: &mut PdfCraftApp, area: Rect, page_left: Option<f32>, ui
 
             ui.add_space(10.0);
 
-            // Section 1: Layout & Sizing
-            ui.label(egui::RichText::new(tl!("Layout & Sizing")).size(13.0).strong().color(t.text));
-            ui.add_space(6.0);
+            // Keep the search and layout controls above the list when there is room. In a short
+            // window, scroll the body together so the controls cannot crowd out the list.
+            let scroll_body = ui.available_height() < 390.0;
+            let mut body = |ui: &mut egui::Ui| {
+                // Section 1: Layout & Sizing
+                ui.label(egui::RichText::new(tl!("Layout & Sizing")).size(13.0).strong().color(t.text));
+                ui.add_space(6.0);
 
-            // Toolbar size slider row
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(tl!("Toolbar size")).size(12.5).color(t.text));
-                let slider_width = (ui.available_width() - 55.0).clamp(50.0, 140.0);
-                ui.spacing_mut().slider_width = slider_width;
-                let key_pressed = size_slider_key_pressed(ui);
-                let slider = ui.add(egui::Slider::new(&mut bar.button_size, 24.0..=64.0).show_value(false));
-                sizing = size_slider_adjusting(&slider, key_pressed, &mut bar.keyboard_sizing);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new(format!("{:.0} px", bar.button_size)).size(12.0).color(t.text_muted));
-                });
-            });
-
-            ui.add_space(8.0);
-
-            // Vertical layout toggle switch row
-            ui.horizontal(|ui| {
-                ui.add_enabled_ui(bar.dock.is_none(), |ui| {
-                    let label = tl!("Vertical layout");
-                    toggle_switch(ui, &mut bar.vertical, label, &t);
-                    ui.add_space(8.0);
-                    ui.label(egui::RichText::new(label).size(12.5).color(t.text));
-                });
-            });
-
-            ui.add_space(10.0);
-
-            // Stick to a side section with segmented control
-            ui.label(egui::RichText::new(tl!("Stick to a side:")).size(12.5).color(t.text));
-            ui.add_space(6.0);
-            segmented_dock_picker(ui, &mut bar, &t);
-
-            ui.add_space(8.0);
-
-            // Full-side strip checkbox
-            let strip_hint = tl!("Extend the docked toolbar along the entire side. Choose a side above to enable.");
-            ui.add_enabled(bar.dock.is_some(), crate::widgets::checkbox(&mut bar.full_side, tl!("Full-side strip")))
-                .on_hover_text(strip_hint)
-                .on_disabled_hover_text(strip_hint);
-
-            ui.add_space(12.0);
-            ui.separator();
-            ui.add_space(10.0);
-
-            // Section 2: Add Tools to Hotbar
-            ui.label(egui::RichText::new(tl!("Add Tools to Hotbar")).size(13.0).strong().color(t.text));
-            ui.add_space(8.0);
-
-            // Search bar pill
-            let search_frame = egui::Frame::NONE
-                .fill(t.field)
-                .stroke(Stroke::new(1.0, t.border))
-                .corner_radius(CornerRadius::same(8))
-                .inner_margin(egui::Margin::symmetric(10, 6));
-            search_frame.show(ui, |ui| {
+                // Toolbar size slider row
                 ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = 8.0;
-                    ui.add(icons::image("search", 14.0, t.text_faint));
-                    ui.add(
-                        egui::TextEdit::singleline(&mut bar.search)
-                            .hint_text(tl!("Search all tools…"))
-                            .frame(egui::Frame::NONE)
-                            .desired_width(ui.available_width()),
-                    );
+                    ui.label(egui::RichText::new(tl!("Toolbar size")).size(12.5).color(t.text));
+                    let slider_width = (ui.available_width() - 55.0).clamp(50.0, 140.0);
+                    ui.spacing_mut().slider_width = slider_width;
+                    let key_pressed = size_slider_key_pressed(ui);
+                    let slider = ui.add(egui::Slider::new(&mut bar.button_size, 24.0..=64.0).show_value(false));
+                    sizing = size_slider_adjusting(&slider, key_pressed, &mut bar.keyboard_sizing);
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        ui.label(egui::RichText::new(format!("{:.0} px", bar.button_size)).size(12.0).color(t.text_muted));
+                    });
                 });
-            });
 
-            ui.add_space(8.0);
+                ui.add_space(8.0);
 
-            // Scrollable tools list with checkboxes
-            let max_list_height = (screen.height() - 340.0).clamp(120.0, 220.0);
-            egui::ScrollArea::vertical().max_height(max_list_height).auto_shrink([false, false]).show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = 5.0;
-                for spec in COMMANDS {
-                    if !matches_search(spec, &bar.search) {
-                        continue;
-                    }
-                    let mut selected = bar.tools.iter().any(|id| id == spec.id);
-                    if ui.add(crate::widgets::checkbox(&mut selected, tl!(spec.label))).changed() {
-                        if selected {
-                            bar.tools.push(spec.id.to_owned());
-                        } else {
-                            bar.tools.retain(|id| id != spec.id);
+                // Vertical layout toggle switch row
+                ui.horizontal(|ui| {
+                    ui.add_enabled_ui(bar.dock.is_none(), |ui| {
+                        let label = tl!("Vertical layout");
+                        toggle_switch(ui, &mut bar.vertical, label, &t);
+                        ui.add_space(8.0);
+                        ui.label(egui::RichText::new(label).size(12.5).color(t.text));
+                    });
+                });
+
+                ui.add_space(10.0);
+
+                // Stick to a side section with segmented control
+                ui.label(egui::RichText::new(tl!("Stick to a side:")).size(12.5).color(t.text));
+                ui.add_space(6.0);
+                segmented_dock_picker(ui, &mut bar, &t);
+
+                ui.add_space(8.0);
+
+                // Full-side strip checkbox
+                let strip_hint = tl!("Extend the docked toolbar along the entire side. Choose a side above to enable.");
+                ui.add_enabled(bar.dock.is_some(), crate::widgets::checkbox(&mut bar.full_side, tl!("Full-side strip")))
+                    .on_hover_text(strip_hint)
+                    .on_disabled_hover_text(strip_hint);
+
+                ui.add_space(12.0);
+                ui.separator();
+                ui.add_space(10.0);
+
+                // Section 2: Add Tools to Hotbar
+                ui.label(egui::RichText::new(tl!("Add Tools to Hotbar")).size(13.0).strong().color(t.text));
+                ui.add_space(8.0);
+
+                // Search bar pill
+                let search_frame = egui::Frame::NONE
+                    .fill(t.field)
+                    .stroke(Stroke::new(1.0, t.border))
+                    .corner_radius(CornerRadius::same(8))
+                    .inner_margin(egui::Margin::symmetric(10, 6));
+                search_frame.show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.spacing_mut().item_spacing.x = 8.0;
+                        ui.add(icons::image("search", 14.0, t.text_faint));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut bar.search)
+                                .hint_text(tl!("Search all tools…"))
+                                .frame(egui::Frame::NONE)
+                                .desired_width(ui.available_width()),
+                        );
+                    });
+                });
+
+                ui.add_space(8.0);
+
+                let mut tools = |ui: &mut egui::Ui| {
+                    ui.spacing_mut().item_spacing.y = 5.0;
+                    for spec in COMMANDS {
+                        if !matches_search(spec, &bar.search) {
+                            continue;
+                        }
+                        let mut selected = bar.tools.iter().any(|id| id == spec.id);
+                        if ui.add(crate::widgets::checkbox(&mut selected, tl!(spec.label))).changed() {
+                            if selected {
+                                bar.tools.push(spec.id.to_owned());
+                            } else {
+                                bar.tools.retain(|id| id != spec.id);
+                            }
                         }
                     }
+                };
+                if scroll_body {
+                    tools(ui);
+                } else {
+                    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, tools);
                 }
-            });
+            };
+            if scroll_body {
+                egui::ScrollArea::vertical().min_scrolled_height(0.0).auto_shrink([false, false]).show(ui, body);
+            } else {
+                body(ui);
+            }
         });
     let clicked_outside = was_picker_open
         && !settings_clicked
@@ -983,6 +995,28 @@ mod tests {
             harness.run_steps(5);
             harness
         }};
+    }
+
+    #[test]
+    fn picker_uses_tall_windows_for_more_tools_and_scrolls_in_short_windows() {
+        let mut h = hotbar_harness!("left", true, false);
+        let cut = h.get_by_label("Cut pages").rect().center();
+        h.hover_at(cut);
+        h.drag_at(cut);
+        h.run_steps(1);
+        h.drop_at(cut);
+        h.run_steps(3);
+        assert!(h.state().hotbar.tools.iter().any(|id| id == "page.cut"), "lower rows should be clickable without scrolling in a tall window");
+
+        let short_height = 340.0;
+        h.set_size(vec2(1000.0, short_height));
+        h.run_steps(5);
+        let close = h.get_by_label("Close menu").rect();
+        h.get_by_label("Copy pages").scroll_to_me();
+        h.run_steps(8);
+        let copy = h.get_by_label("Copy pages").rect();
+        assert!(copy.top() > close.bottom() && copy.bottom() < short_height, "scrolling should bring the row into the short picker");
+        assert_eq!(h.get_by_label("Close menu").rect(), close, "the close button should stay visible while scrolling");
     }
 
     // Drag the size slider from `$from` to `$to` and release, checking on every step that the picker
