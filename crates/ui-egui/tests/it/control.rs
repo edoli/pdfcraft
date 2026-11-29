@@ -211,6 +211,8 @@ fn control_resize_reports_observed_dimensions_and_rejects_invalid_sizes() {
 #[test]
 fn control_focus_traverses_real_widgets_and_keyboard_activates() {
     let (mut h, c) = harness();
+    h.state_mut().set_option("hotbar-integrated", "false").unwrap();
+    h.run_steps(3);
     ok(&mut h, &c, "ui.focus", json!({"label": "Convert"}));
     let convert = ok(&mut h, &c, "ui.inspect", json!({"query": "Convert", "role": "Button"}));
     let focused =
@@ -254,6 +256,8 @@ fn call_production(h: &mut Harness<'static, PdfCraftApp>, c: &ControlClient, met
 #[test]
 fn production_key_release_survives_the_focus_change_its_press_causes() {
     let (mut h, c) = harness();
+    h.state_mut().set_option("hotbar-integrated", "false").unwrap();
+    h.run_steps(3);
     ok(&mut h, &c, "ui.focus", json!({"label": "Convert"}));
     let reply = call_production(&mut h, &c, "ui.key", json!({"key": "Tab"}));
     reply.unwrap_or_else(|e| panic!("a Tab press that moves focus must not leave its release unapplied: {e}"));
@@ -281,6 +285,7 @@ fn production_drag_releases_the_button_after_the_press_moves_focus() {
 #[test]
 fn control_button_focus_preserves_document_undo_redo_shortcuts() {
     let (mut h, c) = harness_pages(2);
+    ok(&mut h, &c, "ui.set", json!({"key": "hotbar-integrated", "value": "false"}));
     ok(&mut h, &c, "ui.focus", json!({"label": "Convert"}));
     ok(&mut h, &c, "ui.key", json!({"key": "Enter"}));
     ok(&mut h, &c, "ui.click", json!({"label": "All tools"}));
@@ -314,6 +319,7 @@ fn control_text_focus_retains_text_undo_ownership() {
 #[test]
 fn control_focus_rejects_missing_ambiguous_disabled_and_nonfocusable_targets() {
     let (mut h, c) = harness();
+    ok(&mut h, &c, "ui.set", json!({"key": "hotbar-integrated", "value": "false"}));
     for params in [
         json!({}),
         json!({"label": "does not exist"}),
@@ -999,6 +1005,7 @@ fn japanese_controls_and_search_keep_command_ids() {
         return;
     }
     let (mut h, c) = harness();
+    ok(&mut h, &c, "ui.set", json!({ "key": "hotbar-integrated", "value": "false" }));
     ok(&mut h, &c, "ui.set", json!({ "key": "language", "value": "ja" }));
     assert_eq!(ok(&mut h, &c, "ui.state", json!({}))["language"], "ja");
     ok(&mut h, &c, "ui.click", json!({ "label": "変換" }));
@@ -1034,6 +1041,7 @@ fn german_preferences_and_search_keep_command_ids() {
         return;
     }
     let (mut h, c) = harness();
+    ok(&mut h, &c, "ui.set", json!({ "key": "hotbar-integrated", "value": "false" }));
     ok(&mut h, &c, "ui.set", json!({ "key": "language", "value": "de" }));
     ok(&mut h, &c, "ui.click", json!({ "label": "Konvertieren" }));
     assert_eq!(ok(&mut h, &c, "ui.state", json!({}))["mode"], "Convert");
@@ -1281,6 +1289,7 @@ fn simplified_chinese_signature_prompts_and_errors_keep_document_state() {
 #[test]
 fn inspect_and_click_by_label_and_id() {
     let (mut h, c) = harness();
+    ok(&mut h, &c, "ui.set", json!({"key": "hotbar-integrated", "value": "false"}));
     let found = ok(&mut h, &c, "ui.inspect", json!({ "query": "convert" }));
     let convert =
         found["widgets"].as_array().unwrap().iter().find(|w| w["label"] == "Convert" && w["clickable"] == true).cloned().expect("a Convert tab");
@@ -2077,6 +2086,7 @@ fn initial_zoom_option_is_applied_before_the_first_viewport_layout() {
 #[test]
 fn click_and_drag_refuse_coordinates_that_overflow_like_move() {
     let (mut h, c) = harness();
+    ok(&mut h, &c, "ui.set", json!({"key": "hotbar-integrated", "value": "false"}));
     for (method, params) in [
         ("ui.move", json!({ "x": 1e39, "y": -1e39 })),
         ("ui.click", json!({ "x": 1e39, "y": -1e39 })),

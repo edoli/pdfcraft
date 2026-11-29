@@ -728,36 +728,48 @@ pub fn mode_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                 if hidden.toolbar {
                     return;
                 }
-                // Acrobat's mode bar has no Read tab: reading is what the viewer does with no tool
-                // in use. Read mode (the panes hidden) stays a View command and a default workspace.
-                let modes = [(Mode::AllTools, "All tools"), (Mode::Edit, "Edit"), (Mode::Convert, "Convert"), (Mode::Sign, "E-Sign")];
-                // What the right side needs (three 32 px buttons, gaps) and the least search box worth showing.
-                let avail = ui.available_width();
-                let tabs_w: f32 = modes.iter().map(|(_, l)| widgets::mode_tab_width(ui, tl!(*l))).sum::<f32>() + 2.0 * (modes.len() as f32 - 1.0);
-                let inline_tabs = avail >= tabs_w + MODE_BAR_RIGHT + MODE_BAR_SEARCH_MIN;
-                if inline_tabs {
-                    for (mode, label) in modes {
-                        if widgets::mode_tab_sized(ui, tl!(label), app.mode == mode, row.height()).clicked() {
-                            app.switch_mode(mode, true);
-                        }
+                let integrated = app.hotbar.integrated;
+                if integrated {
+                    if widgets::mode_tab_sized(ui, tl!("All tools"), app.mode == Mode::AllTools, row.height()).clicked() {
+                        app.switch_mode(Mode::AllTools, true);
+                    }
+                    let has_page_view = app.active.and_then(|i| app.views.get(i)).is_some_and(|view| !view.organize);
+                    if has_page_view && !app.hotbar_hidden() && !app.ocr_verify.open {
+                        let width = (ui.available_width() - MODE_BAR_RIGHT - MODE_BAR_CONTROL_HEIGHT - 6.0).max(0.0);
+                        crate::hotbar::show_integrated(app, ui, width, MODE_BAR_CONTROL_HEIGHT);
                     }
                 } else {
-                    // Narrow window: the modes fold into one menu named after the current one.
-                    // Read is not one of the four choices but can be active (View command): name it too.
-                    let current = if app.mode == Mode::Read {
-                        tl!("Read")
-                    } else {
-                        tl!(modes.iter().find(|(m, _)| *m == app.mode).map_or("All tools", |(_, l)| *l))
-                    };
-                    let resp = widgets::ghost_button(ui, "chevron-down", current);
-                    egui::Popup::menu(&resp).show(|ui| {
-                        ui.set_min_width(160.0);
+                    // Acrobat's mode bar has no Read tab: reading is what the viewer does with no tool
+                    // in use. Read mode (the panes hidden) stays a View command and a default workspace.
+                    let modes = [(Mode::AllTools, "All tools"), (Mode::Edit, "Edit"), (Mode::Convert, "Convert"), (Mode::Sign, "E-Sign")];
+                    // What the right side needs (three 32 px buttons, gaps) and the least search box worth showing.
+                    let avail = ui.available_width();
+                    let tabs_w: f32 = modes.iter().map(|(_, l)| widgets::mode_tab_width(ui, tl!(*l))).sum::<f32>() + 2.0 * (modes.len() as f32 - 1.0);
+                    let inline_tabs = avail >= tabs_w + MODE_BAR_RIGHT + MODE_BAR_SEARCH_MIN;
+                    if inline_tabs {
                         for (mode, label) in modes {
-                            if ui.add(egui::Button::selectable(app.mode == mode, tl!(label))).clicked() {
+                            if widgets::mode_tab_sized(ui, tl!(label), app.mode == mode, row.height()).clicked() {
                                 app.switch_mode(mode, true);
                             }
                         }
-                    });
+                    } else {
+                        // Narrow window: the modes fold into one menu named after the current one.
+                        // Read is not one of the four choices but can be active (View command): name it too.
+                        let current = if app.mode == Mode::Read {
+                            tl!("Read")
+                        } else {
+                            tl!(modes.iter().find(|(m, _)| *m == app.mode).map_or("All tools", |(_, l)| *l))
+                        };
+                        let resp = widgets::ghost_button(ui, "chevron-down", current);
+                        egui::Popup::menu(&resp).show(|ui| {
+                            ui.set_min_width(160.0);
+                            for (mode, label) in modes {
+                                if ui.add(egui::Button::selectable(app.mode == mode, tl!(label))).clicked() {
+                                    app.switch_mode(mode, true);
+                                }
+                            }
+                        });
+                    }
                 }
                 let left = ui.available_width();
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -785,11 +797,10 @@ pub fn mode_bar(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                     });
                     ui.add_space(8.0);
                     let search_w = (left - MODE_BAR_RIGHT).clamp(0.0, 260.0);
-                    let opened = if search_w >= MODE_BAR_SEARCH_MIN {
+                    let opened = if !integrated && search_w >= MODE_BAR_SEARCH_MIN {
                         widgets::search_box(ui, tl!("Find tools and commands"), search_w).clicked()
                     } else {
-                        // Too narrow for the field: a button opens the same command search.
-                        icons::button(ui, "search", MODE_BAR_CONTROL_HEIGHT, false, tl!("Find tools and commands")).clicked()
+                        icons::button(ui, "square-terminal", MODE_BAR_CONTROL_HEIGHT, false, tl!("Find tools and commands")).clicked()
                     };
                     if opened {
                         app.palette_open = true;

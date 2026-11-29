@@ -4714,7 +4714,7 @@ fn hotbar_picker_searches_translated_tool_labels() {
 
 #[test]
 fn hotbar_drag_moves_and_persists_position() {
-    let mut h = harness(|_| {});
+    let mut h = harness(|app| app.set_option("hotbar-integrated", "false").unwrap());
     let before: serde_json::Value = serde_json::from_str(&h.state().persist()).unwrap();
     let from = h.get_by_label("Drag hotbar").rect().center();
     drag(&mut h, from, from + egui::vec2(90.0, 90.0));
@@ -4754,7 +4754,7 @@ fn hotbar_vertical_size_and_docking() {
 
 #[test]
 fn hotbar_settings_layout_and_side_controls_are_reachable_by_label() {
-    let mut h = harness(|_| {});
+    let mut h = harness(|app| app.set_option("hotbar-integrated", "false").unwrap());
     h.get_by_label("Hotbar settings").click();
     h.run_steps(3);
     fn vertical(h: &Harness<'static, PdfCraftApp>) -> serde_json::Value {
@@ -4870,20 +4870,9 @@ fn hotbar_settings_menu_closes_on_click_outside() {
     h.run_steps(3);
     assert!(h.query_by_label("Close menu").is_some());
 
-    // Clicking outside on the canvas dismisses the settings menu
-    h.event(egui::Event::PointerButton {
-        pos: egui::pos2(600.0, 300.0),
-        button: egui::PointerButton::Primary,
-        pressed: true,
-        modifiers: Default::default(),
-    });
-    h.event(egui::Event::PointerButton {
-        pos: egui::pos2(600.0, 300.0),
-        button: egui::PointerButton::Primary,
-        pressed: false,
-        modifiers: Default::default(),
-    });
-    h.run_steps(3);
+    // Clicking outside on the canvas dismisses the settings menu.
+    let outside = h.state().views[0].viewport_rect().right_center() - egui::vec2(30.0, 0.0);
+    click(&mut h, outside);
     assert!(h.query_by_label("Close menu").is_none(), "clicking outside closes the hotbar settings menu");
 
     // Reopening and clicking another tool outside dismisses the menu and activates that tool
@@ -4901,6 +4890,7 @@ fn hotbar_picker_in_narrow_viewport_fits_within_screen_width() {
     let mut h = Harness::builder().with_size(egui::vec2(270.0, 480.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        app.set_option("hotbar-integrated", "false").unwrap();
         app.open_bytes("text.pdf", None, TEXT_FIXTURE.to_vec()).expect("opens");
         app
     });
@@ -4915,6 +4905,7 @@ fn hotbar_floating_picker_does_not_overlap_rendered_bar() {
     let mut h = Harness::builder().with_size(egui::vec2(1000.0, 600.0)).build_eframe(|_cc| {
         let mut app = PdfCraftApp::new();
         app.set_option("language", "en").unwrap();
+        app.set_option("hotbar-integrated", "false").unwrap();
         app.open_bytes("text.pdf", None, TEXT_FIXTURE.to_vec()).expect("opens");
         app
     });
@@ -4931,6 +4922,50 @@ fn hotbar_floating_picker_does_not_overlap_rendered_bar() {
         picker_rect,
         settings_rect
     );
+}
+
+#[test]
+fn hotbar_defaults_to_the_menu_bar_and_can_be_detached_and_reattached() {
+    let mut h = harness(|app| app.set_option("hotbar-tools", "comment.freehand_highlight").unwrap());
+    let search = h.get_by_role_and_label(Role::Button, "Find tools and commands").rect();
+    let print = h.get_by_label_contains("Print (").rect();
+    let hand = h.get_by_label("Hand (H)").rect();
+    let shortcut = h.get_by_label("Freehand-Highlight").rect();
+    let settings = h.get_by_label("Hotbar settings").rect();
+    assert_eq!(search.size(), print.size(), "search uses the same icon button as print");
+    for (label, rect) in [("shortcut", shortcut), ("settings", settings), ("search", search), ("print", print)] {
+        assert!((rect.center().y - hand.center().y).abs() <= 1.0, "{label} should align with the built-in tools: {rect:?} vs {hand:?}");
+    }
+    assert!(h.query_by_label("Drag hotbar").is_none());
+    for label in ["Edit", "Convert", "E-Sign"] {
+        assert!(h.query_by_role_and_label(Role::Button, label).is_none(), "the {label} mode button is hidden");
+    }
+    click(&mut h, search.center());
+    assert!(h.state().palette_open, "the icon opens command search");
+    h.key_press(egui::Key::Escape);
+    h.run_steps(3);
+    let shortcut = h.get_by_label("Freehand-Highlight").rect().center();
+    click(&mut h, shortcut);
+    assert_eq!(h.state().quick_tool, QuickTool::Comment(pdfcraft_ui_egui::comments::CommentTool::FreehandHighlight));
+
+    h.get_by_label("Hotbar settings").click();
+    h.run_steps(4);
+    let label = "Integrate hotbar into menu bar";
+    h.get_by_role_and_label(Role::CheckBox, label).focus();
+    h.run_steps(2);
+    h.key_press(egui::Key::Space);
+    h.run_steps(5);
+    assert!(h.query_by_label("Drag hotbar").is_some(), "the separate bar returns");
+    assert!(h.query_by_role_and_label(Role::Button, "Convert").is_some(), "the full mode selection returns");
+    let mut restored = PdfCraftApp::new();
+    restored.restore(&h.state().persist());
+    let saved: serde_json::Value = serde_json::from_str(&restored.persist()).unwrap();
+    assert_eq!(saved["hotbar"]["integrated"], false);
+
+    h.get_by_role_and_label(Role::CheckBox, label).click();
+    h.run_steps(5);
+    assert!(h.query_by_label("Drag hotbar").is_none(), "the tools rejoin the menu bar");
+    assert!(h.query_by_role_and_label(Role::Button, "Convert").is_none());
 }
 
 fn edit_composer_preserves_only_typewriter_whitespace(kind: u8) {

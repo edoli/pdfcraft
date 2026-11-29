@@ -3094,6 +3094,7 @@ mod tests {
         let bytes = Session::new().create_from_text("t", "Recognize these scanned words").expect("fixture").to_vec();
         let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
             let mut app = PdfCraftApp::new();
+            app.set_option("hotbar-integrated", "false").unwrap();
             app.open_bytes("scan.pdf", None, bytes.clone()).expect("fixture");
             app
         });

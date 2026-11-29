@@ -4233,6 +4233,8 @@ fn editing_existing_text_in_place() {
 /// paragraph editor and retypes it as "Chapter One", leaving the editor open.
 fn edit_tab_with_an_open_paragraph(h: &mut Harness<'static, PdfCraftApp>) {
     use pdfcraft_ui_egui::{Mode, QuickTool};
+    h.state_mut().set_option("hotbar-integrated", "false").unwrap();
+    h.run_steps(3);
     support::outside_menus(h, "Edit").click();
     h.run_steps(3);
     assert_eq!((h.state().mode, h.state().quick_tool), (Mode::Edit, QuickTool::EditText));
@@ -10143,7 +10145,10 @@ fn page_text(h: &Harness<'static, PdfCraftApp>) -> egui::Rect {
 /// text layer showed its I-beam there, over chrome that hides the page.
 #[test]
 fn mode_tabs_keep_the_hand_over_page_text_scrolled_under_them() {
-    let mut h = harness(2, |app| app.set_option("left", "closed").unwrap());
+    let mut h = harness(2, |app| {
+        app.set_option("left", "closed").unwrap();
+        app.set_option("hotbar-integrated", "false").unwrap();
+    });
     let text = page_text(&h);
     // Where the page shows, its text takes the I-beam, once the page's text has arrived.
     h.state_mut().views[0].goto = Some((0, 0.3));
@@ -10165,7 +10170,7 @@ fn mode_tabs_keep_the_hand_over_page_text_scrolled_under_them() {
 /// The open paragraph's editor also covered the tabs and took their clicks.
 #[test]
 fn mode_tabs_keep_the_hand_over_a_paragraph_scrolled_under_them() {
-    let mut h = harness(2, |_| {});
+    let mut h = harness(2, |app| app.set_option("hotbar-integrated", "false").unwrap());
     assert!(h.state_mut().execute("edit.edit_text"));
     h.state_mut().set_option("left", "closed").unwrap();
     h.run_steps(4);

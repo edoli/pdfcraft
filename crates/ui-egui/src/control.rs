@@ -40,7 +40,8 @@
 //!   reports the choice and `ui.state.theme` reports the resolved light/dark colours.
 //!   `comment-tool-pinned=true|false` remembers the annotation quick bar's pin across restarts;
 //!   `hotbar-tools` accepts comma-separated command IDs (empty clears the bar), and
-//!   `hotbar-side=float|left|right|top|bottom` floats or docks the customizable hotbar;
+//!   `hotbar-integrated=true|false` places the hotbar in the menu bar (the default) or detaches it;
+//!   `hotbar-side=float|left|right|top|bottom` detaches it to float or dock along a side;
 //!   `hotbar-full-side=true|false` extends a docked bar along the entire side.
 //!   `hotbar-size=24..64` controls its button size in logical pixels; `ui.state.hotbar`
 //!   reports its tools, relative position, orientation and strip preference. These options persist across restarts.

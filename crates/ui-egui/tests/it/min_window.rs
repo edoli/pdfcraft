@@ -19,6 +19,8 @@ fn harness(size: egui::Vec2) -> Harness<'static, PdfCraftApp> {
 #[test]
 fn at_the_minimum_width_the_modes_fold_into_a_menu_and_search_stays() {
     let mut h = harness(egui::vec2(MIN_WINDOW_SIZE[0], MIN_WINDOW_SIZE[1]));
+    h.state_mut().set_option("hotbar-integrated", "false").unwrap();
+    h.run_steps(4);
     assert!(h.query_by_role_and_label(Role::Button, "Convert").is_none(), "no room for the tabs");
     assert!(h.query_by_role_and_label(Role::Button, "Find tools and commands").is_some(), "command search is reachable");
     h.get_by_role_and_label(Role::Button, "All tools").click();
@@ -36,10 +38,35 @@ fn at_the_minimum_width_the_modes_fold_into_a_menu_and_search_stays() {
 
 #[test]
 fn a_wide_window_keeps_the_mode_tabs() {
-    let h = harness(egui::vec2(1400.0, 900.0));
+    let mut h = harness(egui::vec2(1400.0, 900.0));
+    h.state_mut().set_option("hotbar-integrated", "false").unwrap();
+    h.run_steps(4);
     for mode in ["All tools", "Edit", "Convert", "E-Sign"] {
         assert!(h.query_by_role_and_label(Role::Button, mode).is_some(), "{mode} tab");
     }
+}
+
+#[test]
+fn integrated_hotbar_keeps_its_tools_reachable_at_the_minimum_width() {
+    let mut h = harness(egui::vec2(MIN_WINDOW_SIZE[0], MIN_WINDOW_SIZE[1]));
+    h.state_mut().open_bytes("small.pdf", None, fixture(1)).unwrap();
+    h.run_steps(5);
+    let shortcuts = h.get_by_label("Hotbar shortcuts");
+    let gear = h.get_by_label("Hotbar settings").rect();
+    let search = h.get_by_label("Find tools and commands").rect();
+    assert!(shortcuts.rect().right() <= gear.left() && gear.right() <= search.left());
+    shortcuts.click();
+    h.run_steps(4);
+    h.get_by_label("Hand (H)").click();
+    h.run_steps(4);
+    assert_eq!(h.state().quick_tool, pdfcraft_ui_egui::QuickTool::Hand);
+    h.get_by_label("Highlight").click();
+    h.run_steps(4);
+    h.get_by_label("Highlight").click();
+    h.run_steps(4);
+    h.get_by_label("Underline").click();
+    h.run_steps(4);
+    assert_eq!(h.state().quick_tool, pdfcraft_ui_egui::QuickTool::Comment(pdfcraft_ui_egui::comments::CommentTool::Underline));
 }
 
 #[test]

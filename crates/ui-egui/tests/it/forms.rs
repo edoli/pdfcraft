@@ -1749,6 +1749,7 @@ const HAND_ON_EVERY_TAB: [(&str, egui::CursorIcon); 3] =
 #[test]
 fn mode_tabs_keep_the_hand_over_a_text_field_scrolled_under_them() {
     let mut h = harness();
+    h.state_mut().set_option("hotbar-integrated", "false").unwrap();
     // The page across the window, so the name field reaches under the tabs.
     h.state_mut().views[0].fit = pdfcraft_ui_egui::canvas::Fit::Width;
     h.run_steps(4);

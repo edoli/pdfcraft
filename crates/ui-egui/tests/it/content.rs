@@ -945,6 +945,7 @@ const HAND_ON_EVERY_TAB: [(&str, egui::CursorIcon); 4] = [
 #[test]
 fn mode_tabs_keep_the_hand_over_added_text_scrolled_under_them() {
     let mut h = harness();
+    h.state_mut().set_option("hotbar-integrated", "false").unwrap();
     assert!(h.state_mut().execute("edit.text"));
     h.state_mut().set_option("left", "closed").unwrap();
     // The page across the window, so text placed at its left edge reaches under the tabs.

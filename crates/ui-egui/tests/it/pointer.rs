@@ -608,6 +608,7 @@ fn wheel(h: &mut Harness<'_, PdfCraftApp>, delta: egui::Vec2) {
 #[test]
 fn stamp_cursor_stays_off_the_quick_bar() {
     let mut h = open(link_pdf(), "400", true);
+    h.state_mut().set_option("hotbar-integrated", "false").unwrap();
     stamp_tool(&mut h);
     // Bring the page under the quick bar's left end.
     wheel(&mut h, egui::vec2(-200.0, 0.0));

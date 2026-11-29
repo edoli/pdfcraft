@@ -398,6 +398,7 @@ impl PdfCraftApp {
     pub(crate) fn over_pages(&self, ctx: &egui::Context) -> bool {
         self.covers_pages()
             || self.hotbar.picker_over_pages(ctx)
+            || self.hotbar.shortcuts_open
             || egui::Popup::is_any_open(ctx)
             || craft_menu::bar::is_open(ctx)
             || craft_menu::bar::is_focused(ctx)
@@ -892,6 +893,7 @@ impl PdfCraftApp {
         }
         self.ocr_verify.shown_in = self.ocr_verify.open.then_some(self.mode);
         if self.ocr_verify.open {
+            self.hotbar.close_picker();
             // The OCR Verify screen takes the document area (its four panes) under the window's
             // tabs, menus and toolbar, which stay (#6485); the palette, dialogs and notices
             // still show above it.
@@ -922,6 +924,7 @@ impl PdfCraftApp {
                 panes::page_area(self, ui);
             }
         });
+        crate::hotbar::show_picker(&mut self.hotbar, &ctx);
         // FitWindow and CenterWindow, once the document just opened is laid out.
         self.window_preferences_frame(&ctx);
         self.process_pending_edits();

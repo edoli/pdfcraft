@@ -283,7 +283,10 @@ fn expanding_all_tools_from_read_mode_restores_the_right_panel() {
 #[test]
 fn expanding_all_tools_from_edit_puts_edit_text_down() {
     use pdfcraft_ui_egui::{LeftPanel, Mode, QuickTool};
-    let mut h = harness(|app| app.open_bytes("fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
+    let mut h = harness(|app| {
+        app.set_option("hotbar-integrated", "false").unwrap();
+        app.open_bytes("fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens");
+    });
     support::outside_menus(&h, "Edit").click();
     h.run_steps(3);
     assert_eq!(h.state().quick_tool, QuickTool::EditText);
@@ -412,7 +415,10 @@ fn read_mode_rail_buttons_open_their_panels() {
 #[test]
 fn the_mode_bar_has_no_read_tab() {
     use pdfcraft_ui_egui::Mode;
-    let mut h = harness(|app| app.open_bytes("fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
+    let mut h = harness(|app| {
+        app.set_option("hotbar-integrated", "false").unwrap();
+        app.open_bytes("fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens");
+    });
     for label in ["All tools", "Edit", "Convert", "E-Sign"] {
         assert!(h.query_all_by_label(label).next().is_some(), "the {label} tab is there");
     }
@@ -1987,7 +1993,10 @@ fn the_combine_tab_does_not_move_and_documents_stay_in_order() {
 #[test]
 fn the_edit_tab_turns_on_edit_text_and_images() {
     use pdfcraft_ui_egui::{Mode, QuickTool};
-    let mut h = harness(|app| app.open_bytes("fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
+    let mut h = harness(|app| {
+        app.set_option("hotbar-integrated", "false").unwrap();
+        app.open_bytes("fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens");
+    });
     assert_eq!(h.state().quick_tool, QuickTool::Select);
     support::outside_menus(&h, "Edit").click();
     h.run_steps(3);
@@ -2011,7 +2020,10 @@ fn the_edit_tab_turns_on_edit_text_and_images() {
 #[test]
 fn organize_pages_from_the_edit_panel_opens_its_panel() {
     use pdfcraft_ui_egui::LeftPanel;
-    let mut h = harness(|app| app.open_bytes("fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
+    let mut h = harness(|app| {
+        app.set_option("hotbar-integrated", "false").unwrap();
+        app.open_bytes("fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens");
+    });
     support::outside_menus(&h, "Edit").click();
     h.run_steps(3);
     assert_eq!(h.state().left, LeftPanel::Tool("edit"));
@@ -2029,7 +2041,10 @@ fn organize_pages_from_the_edit_panel_opens_its_panel() {
 /// panel, as under All tools: Update and Remove wait for the document to have that kind of mark.
 #[test]
 fn the_edit_panel_keeps_the_add_update_remove_menu() {
-    let mut h = harness(|app| app.open_bytes("fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens"));
+    let mut h = harness(|app| {
+        app.set_option("hotbar-integrated", "false").unwrap();
+        app.open_bytes("fixture.pdf", None, FIXTURE.to_vec()).expect("fixture opens");
+    });
     support::outside_menus(&h, "Edit").click();
     h.run_steps(3);
     h.get_by_label("Watermark").click();

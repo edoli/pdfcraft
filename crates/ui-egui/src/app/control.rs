@@ -26,8 +26,14 @@ impl PdfCraftApp {
             ("hotbar-full-side", _) => {
                 self.hotbar.full_side = value.parse().map_err(|_| "hotbar-full-side must be true or false")?;
             }
+            ("hotbar-integrated", _) => {
+                self.hotbar.integrated = value.parse().map_err(|_| "hotbar-integrated must be true or false")?;
+            }
             ("hotbar-tools", _) => self.hotbar.set_tools(value)?,
-            ("hotbar-side", _) => self.hotbar.place(value)?,
+            ("hotbar-side", _) => {
+                self.hotbar.place(value)?;
+                self.hotbar.integrated = false;
+            }
             ("language", _) => {
                 let language = i18n::normalize_pref(value).ok_or_else(|| {
                     let codes: Vec<&str> = std::iter::once(i18n::AUTO).chain(i18n::Lang::all().map(i18n::Lang::code)).collect();
