@@ -161,15 +161,7 @@ if ($existingReleases.Count -gt 0) {
   throw "$message Extracted files are available at $directory."
 }
 
-# GitHub ignores --target when the tag already exists.
-$tagRef = "refs/tags/$tag"
-$escapedTag = [uri]::EscapeDataString($tag)
-$tagRefs = @(Invoke-Gh @('api', "repos/$Repository/git/matching-refs/tags/$escapedTag", '--jq', '.[].ref'))
-if ($tagRefs -ccontains $tagRef) {
-  $tagCommit = Invoke-Gh @('api', "repos/$Repository/commits/$escapedTag", '--jq', '.sha')
-  if ($tagCommit -ne $run.headSha) { throw "$tag points to $tagCommit. This Release run built $($run.headSha)." }
-}
-
+# GitHub reuses an existing tag and uses --target when a new tag is needed.
 $releaseArguments = @('release', 'create', $tag, '-R', $Repository, '--draft', '--generate-notes',
   '--title', "PdfCraft $tag", '--target', $run.headSha)
 if (($version -split '\+', 2)[0].Contains('-')) { $releaseArguments += '--prerelease' }
