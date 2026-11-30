@@ -93,10 +93,16 @@ if ($releaseArtifacts.Count -eq 0) { throw 'No release artifacts were uploaded.'
 $jobsEndpoint = "repos/$Repository/actions/runs/$($run.databaseId)/jobs?filter=latest&per_page=100"
 $successfulJobs = @(Invoke-Gh @('api', $jobsEndpoint, '--paginate', '--jq', '.jobs[] | {id,name,conclusion}') |
   ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.conclusion -eq 'success' })
+# Newer gh versions require an opt-in for job logs containing terminal escape sequences.
+# Keep the log text in the parser and emit only the matched artifact IDs and API metadata.
+$jobLogOptions = @()
+if (Invoke-Gh @('api', '--help') | Select-String -SimpleMatch '--allow-escape-sequences' -Quiet) {
+  $jobLogOptions += '--allow-escape-sequences'
+}
 $artifactJobs = @{}
 foreach ($job in $successfulJobs) {
   try {
-    $uploads = Invoke-Gh @('api', "repos/$Repository/actions/jobs/$($job.id)/logs") |
+    $uploads = Invoke-Gh (@('api', "repos/$Repository/actions/jobs/$($job.id)/logs") + $jobLogOptions) |
       Select-String -Pattern '\bArtifact release-\S+ successfully finalized\. Artifact ID (?<id>\d+)\s*$'
     foreach ($upload in $uploads) {
       $artifactJobs[[long]$upload.Matches[0].Groups['id'].Value] = $job.name
