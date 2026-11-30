@@ -1,10 +1,10 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-  Create a GitHub release draft from a PdfCraft Release run on the release branch.
+  Create a GitHub release draft from a non-scheduled PdfCraft Release run.
 .DESCRIPTION
-  Requires an authenticated GitHub CLI. By default, selects the newest Release run
-  triggered manually or by a push to the release branch. -RunId selects a specific run.
+  Requires an authenticated GitHub CLI. By default, selects the newest manual Release
+  run or push to the release branch. -RunId selects a specific Release run.
   Downloads release artifacts uploaded by successful jobs.
   Use -WhatIf to list uploaded release artifacts and the run start time.
   Job success is checked when creating a draft.
@@ -38,26 +38,23 @@ function Invoke-Gh([string[]] $Arguments) {
 
 if ($RunAttempt -and -not $RunId) { throw '-RunAttempt requires -RunId.' }
 
-$runFields = '{attempt:.run_attempt,createdAt:.created_at,databaseId:.id,headSha:.head_sha,startedAt:.run_started_at,status,url:.html_url,path,event,headBranch:.head_branch,displayTitle:.display_title}'
 if ($RunId) {
+  $runFields = '{attempt:.run_attempt,createdAt:.created_at,databaseId:.id,headSha:.head_sha,startedAt:.run_started_at,status,url:.html_url,path,event,headBranch:.head_branch}'
   $run = Invoke-Gh @('api', "repos/$Repository/actions/runs/$RunId", '--jq', $runFields) | ConvertFrom-Json
-  if ($run.path -ne '.github/workflows/release.yml' -or $run.headBranch -cne 'release' -or
-      $run.event -notin @('workflow_dispatch', 'push') -or
-      ($run.event -eq 'workflow_dispatch' -and $run.displayTitle -eq 'Release dry run')) {
-    throw "Run $RunId must be a publishing Release run triggered manually or by a push to the release branch."
+  if ($run.path -ne '.github/workflows/release.yml' -or
+      ($run.event -ne 'workflow_dispatch' -and -not ($run.event -eq 'push' -and $run.headBranch -eq 'release'))) {
+    throw "Run $RunId is not a manual Release run or a Release run triggered by a push to the release branch."
   }
   if ($RunAttempt -and $run.attempt -ne $RunAttempt) {
     Write-Host "Release run $RunId attempt $RunAttempt was superseded by attempt $($run.attempt)."
     return
   }
 } else {
-  $runsEndpoint = "repos/$Repository/actions/workflows/release.yml/runs?branch=release"
-  $manualFilter = 'first(.workflow_runs[] | select(.display_title != "Release dry run") | ' + $runFields + ') // empty'
-  $manualRun = Invoke-Gh @('api', "$runsEndpoint&event=workflow_dispatch&per_page=100", '--paginate', '--jq', $manualFilter) |
-    Select-Object -First 1 | ConvertFrom-Json
-  $pushRun = Invoke-Gh @('api', "$runsEndpoint&event=push&per_page=1", '--jq', ".workflow_runs[] | $runFields") |
-    ConvertFrom-Json
-  $run = $manualRun, $pushRun | Where-Object { $_ } |
+  $runArguments = @('run', 'list', '-R', $Repository, '--workflow', 'release.yml', '--limit', '1',
+    '--json', 'attempt,createdAt,databaseId,headSha,startedAt,status,url')
+  $manualRuns = Invoke-Gh ($runArguments + @('--event', 'workflow_dispatch')) | ConvertFrom-Json
+  $pushRuns = Invoke-Gh ($runArguments + @('--event', 'push', '--branch', 'release')) | ConvertFrom-Json
+  $run = $manualRuns, $pushRuns | Where-Object { $_ } |
     Sort-Object -Property createdAt, databaseId -Descending | Select-Object -First 1
 }
 
