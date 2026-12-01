@@ -181,10 +181,12 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                             let mut dragged = None;
                             // Mirrored, the tabs read from the right: the first is beside Home.
                             let mut order = app.tabs_in(Place::Main);
-                            if mirrored {
+                            let mut previous = if mirrored {
                                 order.reverse();
-                                combine_tab(app, ui, &t, cap, tab_h, changed);
-                            }
+                                combine_tab(app, ui, &t, cap, tab_h, changed)
+                            } else {
+                                None
+                            };
                             for i in order {
                                 let Some(doc) = app.session.get(app.views[i].id) else { continue };
                                 let Some(name) = crate::canvas::tab_label(app, i) else { continue };
@@ -208,6 +210,9 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                     },
                                     &mut close,
                                 );
+                                if let Some(left) = previous.replace(response.rect) {
+                                    tab_divider(ui, &t, left);
+                                }
                                 slots.push((i, response.rect));
                                 if response.dragged() || response.drag_stopped() {
                                     dragged = Some((i, response.drag_stopped()));
@@ -229,6 +234,12 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                     close = Some(i);
                                 }
                             }
+                            if !mirrored
+                                && app.combine_tab.open
+                                && let Some(left) = previous
+                            {
+                                tab_divider(ui, &t, left);
+                            }
                             drag_x = tab_drag(app, ui, &slots, dragged, Place::Main, close.is_some() || action.is_some(), mirrored);
                             if let Some(i) = close
                                 && let Some(view) = app.views.get(i)
@@ -239,7 +250,7 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
                                 app.tab_action(action);
                             }
                             if !mirrored {
-                                combine_tab(app, ui, &t, cap, tab_h, changed);
+                                let _ = combine_tab(app, ui, &t, cap, tab_h, changed);
                             }
                         });
                     });
@@ -336,9 +347,9 @@ pub fn tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui) {
 
 /// The Combine files tab, when it is open: after the document tabs in reading order (drawn first
 /// when they read from the right). Its index can't clash with theirs.
-fn combine_tab(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, cap: Option<f32>, height: f32, changed: bool) {
+fn combine_tab(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, cap: Option<f32>, height: f32, changed: bool) -> Option<Rect> {
     if !app.combine_tab.open {
-        return;
+        return None;
     }
     let mut close = None;
     let response = tab(
@@ -368,6 +379,7 @@ fn combine_tab(app: &mut PdfCraftApp, ui: &mut egui::Ui, t: &Tokens, cap: Option
     if close.is_some() || response.middle_clicked() {
         app.close_combine_tab();
     }
+    Some(response.rect)
 }
 
 /// A document tab's right-click menu, in any strip: the choice is left in `action`.
@@ -497,6 +509,9 @@ pub(crate) fn pane_tab_strip(app: &mut PdfCraftApp, ui: &mut egui::Ui, strip: Re
             draggable: true,
         };
         let response = tab(&mut row, spec, &mut close);
+        if let Some(&(_, left)) = slots.last() {
+            tab_divider(&row, &t, left);
+        }
         slots.push((i, response.rect));
         if response.dragged() || response.drag_stopped() {
             dragged = Some((i, response.drag_stopped()));
@@ -622,6 +637,13 @@ fn tab_cap(natural: &[f32], budget: f32, gap: f32, min: f32) -> Option<f32> {
         left -= w;
     }
     None
+}
+
+/// Paint between adjacent tabs without taking space or adding a hit target.
+fn tab_divider(ui: &egui::Ui, t: &Tokens, left: Rect) {
+    let x = left.right() + ui.spacing().item_spacing.x / 2.0;
+    let color = t.titlebar.lerp_to_gamma(t.text_muted, 0.55);
+    ui.painter().vline(x, left.y_range().shrink(left.height() / 4.0), Stroke::new(1.0, color));
 }
 
 /// Draw one tab with its icon, elided label, close button and unsaved dot; records a close request and

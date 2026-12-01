@@ -696,6 +696,40 @@ fn enabled(h: &Harness<'static, PdfCraftApp>, label: &str) -> Option<bool> {
 }
 
 #[test]
+fn tab_dividers_occupy_the_gaps_between_adjacent_tabs() {
+    use egui::accesskit::Role;
+
+    for theme in ["light", "dark"] {
+        let h = harness(move |app| {
+            app.set_option("theme", theme).unwrap();
+            for name in ["first.pdf", "second.pdf"] {
+                app.open_bytes(name, None, FIXTURE.to_vec()).unwrap();
+            }
+            app.open_combine_tab();
+        });
+        let tabs = ["first.pdf", "second.pdf", "Combine files"].map(|name| h.get_by_role_and_label(Role::Tab, name).rect());
+        let strip = tabs[0].union(tabs[2]);
+        let dividers: Vec<_> = h
+            .output()
+            .shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                egui::Shape::LineSegment { points: [top, bottom], .. }
+                    if top.x == bottom.x && strip.contains(*top) && strip.contains(*bottom) && clipped.clip_rect.contains(*top) =>
+                {
+                    Some(top.x)
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(dividers.len(), tabs.len() - 1, "{theme} tab dividers: {dividers:?}");
+        for pair in tabs.windows(2) {
+            assert!(dividers.iter().any(|&x| pair[0].right() < x && x < pair[1].left()), "{theme} has no divider between {pair:?}");
+        }
+    }
+}
+
+#[test]
 fn tabs_shrink_to_fit_then_arrows_step_through_them_and_open_stays_in_sight() {
     // Five long names are wider than the strip: the tabs shrink instead of running under the
     // buttons on the right, Open sits after them, and no arrows show.
